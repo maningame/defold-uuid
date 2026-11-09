@@ -1,0 +1,112 @@
+- name: uuid
+  type: table
+  desc: "UUIDs per RFC 9562: v4 from the system secure random source, v5 over SHA-1 (maningame/defold-uuid). Output strings are lowercase with dashes."
+  members:
+
+  - name: NAMESPACE_DNS
+    type: string
+    desc: "v5 namespace for domain names: 6ba7b810-9dad-11d1-80b4-00c04fd430c8."
+
+  - name: NAMESPACE_URL
+    type: string
+    desc: "v5 namespace for URLs: 6ba7b811-9dad-11d1-80b4-00c04fd430c8."
+
+  - name: NAMESPACE_OID
+    type: string
+    desc: "v5 namespace for ISO OIDs: 6ba7b812-9dad-11d1-80b4-00c04fd430c8."
+
+  - name: NAMESPACE_X500
+    type: string
+    desc: "v5 namespace for X.500 DNs: 6ba7b814-9dad-11d1-80b4-00c04fd430c8."
+
+  - name: NIL
+    type: string
+    desc: "The all-zeros UUID: 00000000-0000-0000-0000-000000000000."
+
+  - name: MAX
+    type: string
+    desc: "The all-ones UUID: ffffffff-ffff-ffff-ffff-ffffffffffff."
+
+  - name: v4
+    type: function
+    desc: "Random UUID, version 4. The bytes come from the system secure random source, so later ids can't be derived from earlier ones. Raises an error if the source is unavailable."
+    return:
+    - name: id
+      type: string
+      desc: "UUID like xxxxxxxx-xxxx-4xxx-[89ab]xxx-xxxxxxxxxxxx."
+    examples:
+    - desc: |-
+        ```lua
+        local id = uuid.v4() --> "3b241101-e2bb-4255-8caf-4136c566a962"
+        ```
+
+  - name: v5
+    type: function
+    desc: "Name-based UUID, version 5: SHA-1 of the namespace and the name. The same arguments give the same UUID on every platform."
+    parameters:
+    - name: namespace
+      type: string
+      desc: "Namespace UUID in any case: uuid.NAMESPACE_DNS, uuid.NAMESPACE_URL or your own. Raises an error if it is not a UUID."
+    - name: name
+      type: string
+      desc: "Name bytes, hashed as is without UTF-8 normalization. An empty string is allowed."
+    return:
+    - name: id
+      type: string
+      desc: "UUID like xxxxxxxx-xxxx-5xxx-[89ab]xxx-xxxxxxxxxxxx."
+    examples:
+    - desc: |-
+        ```lua
+        uuid.v5(uuid.NAMESPACE_DNS, "www.example.com") --> "2ed6657d-e927-568b-95e1-2665a8aea6a2"
+        ```
+
+  - name: is_valid
+    type: function
+    desc: "Whether the value is a string in the canonical form: 36 characters, dashes at positions 9, 14, 19 and 24, hex in any case elsewhere. Braces, the urn:uuid: prefix and the form without dashes are rejected. Not a string gives false."
+    parameters:
+    - name: value
+      type: any
+      desc: "Value to check."
+    return:
+    - name: ok
+      type: boolean
+      desc: "true if it is a UUID."
+
+  - name: version
+    type: function
+    desc: "UUID version number. nil for non-RFC 9562 variants (uuid.NIL, uuid.MAX, Microsoft GUIDs) and for anything that is not a UUID."
+    parameters:
+    - name: value
+      type: any
+      desc: "UUID string."
+    return:
+    - name: version
+      type: integer|nil
+      desc: "Version from 0 to 15: 4 and 5 for this module, 1 for the standard namespaces."
+
+  - name: parse
+    type: function
+    desc: "UUID to 16 bytes for compact storage. nil and a message if it is not a UUID."
+    parameters:
+    - name: value
+      type: any
+      desc: "UUID string in any case."
+    return:
+    - name: bytes
+      type: string|nil
+      desc: "16 bytes or nil."
+    - name: error
+      type: string|nil
+      desc: "Message if it is not a UUID."
+
+  - name: format
+    type: function
+    desc: "16 bytes back to a lowercase UUID string. Raises an error if the length is not 16."
+    parameters:
+    - name: bytes
+      type: string
+      desc: "16 bytes, for example from uuid.parse."
+    return:
+    - name: id
+      type: string
+      desc: "UUID like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx."

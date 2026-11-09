@@ -1,0 +1,44 @@
+-- Every uuid call on one screen, plus the shared test cases. Headless:
+--   <engine> --config=test.exit=1   (exit code 0 means everything passed)
+
+local cases = require "test.cases"
+
+local function bench(n, f)
+	local start = socket.gettime()
+	for _ = 1, n do
+		f()
+	end
+	return (socket.gettime() - start) / n * 1e6
+end
+
+function init(self)
+	local id = uuid.v4()
+	local bytes = uuid.parse(id)
+	self.lines = {
+		"uuid.v4()                  " .. id,
+		"uuid.v5(NAMESPACE_DNS, \"www.example.com\")",
+		"                           " .. uuid.v5(uuid.NAMESPACE_DNS, "www.example.com"),
+		"uuid.version(id)           " .. tostring(uuid.version(id)),
+		"uuid.is_valid(\"nope\")      " .. tostring(uuid.is_valid("nope")),
+		"#uuid.parse(id)            " .. #bytes,
+		"uuid.format(bytes) == id   " .. tostring(uuid.format(bytes) == id),
+		"uuid.NIL                   " .. uuid.NIL,
+	}
+
+	local passed, failed = cases.run(print)
+	local summary = string.format("uuid %s: %d passed, %d failed; v4 %.2f us, v5 %.2f us", _VERSION, passed, failed,
+		bench(20000, uuid.v4), bench(20000, function() return uuid.v5(uuid.NAMESPACE_DNS, "www.example.com") end))
+	print(summary)
+	table.insert(self.lines, 1, summary)
+	table.insert(self.lines, 2, "")
+
+	if sys.get_config_int("test.exit", 0) == 1 then
+		sys.exit(failed == 0 and 0 or 1)
+	end
+end
+
+function update(self)
+	for i, line in ipairs(self.lines) do
+		msg.post("@render:", "draw_debug_text", { text = line, position = vmath.vector3(20, 620 - (i - 1) * 24, 0), color = vmath.vector4(1, 1, 1, 1) })
+	end
+end
