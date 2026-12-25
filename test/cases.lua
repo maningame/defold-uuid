@@ -73,13 +73,46 @@ function M.run(log)
 		local name = type(v[2]) == "table" and string.rep(v[2][1], v[2][2]) or v[2]
 		check("v5 #" .. i, function() return uuid.v5(ns, name) end, v[3])
 	end
-	check("v5 number as name", function() return uuid.v5(uuid.NAMESPACE_DNS, 123) == uuid.v5(uuid.NAMESPACE_DNS, "123") end, true)
+	-- Numbers as strings lose digits after the 14th: both would be "1e+14"
+	check("v5 long ids in strings", function()
+		return uuid.v5(uuid.NAMESPACE_DNS, "100000000000000") ~= uuid.v5(uuid.NAMESPACE_DNS, "100000000000001")
+	end, true)
+	check("v5 long id", function() return uuid.v5(uuid.NAMESPACE_DNS, "100000000000001") end,
+		"e868bb05-b7f0-5c0d-ad01-105af6501ea5")
+	check("v5 name after zero byte", function()
+		return uuid.v5(uuid.NAMESPACE_DNS, "a\0b") ~= uuid.v5(uuid.NAMESPACE_DNS, "a\0c")
+			and uuid.v5(uuid.NAMESPACE_DNS, "a\0") ~= uuid.v5(uuid.NAMESPACE_DNS, "a")
+	end, true)
 	throws("v5 namespace not a uuid", function() return uuid.v5("6ba7b810-9dad-11d1-80b4-00c04fd430c", "x") end,
 		"uuid.v5: namespace must be a uuid string")
 	throws("v5 namespace nil", function() return uuid.v5(nil, "x") end, "uuid.v5: namespace must be a string, got nil")
 	throws("v5 name nil", function() return uuid.v5(uuid.NAMESPACE_DNS, nil) end, "uuid.v5: name must be a string, got nil")
 	throws("v5 no name", function() return uuid.v5(uuid.NAMESPACE_DNS) end, "got no value")
 	throws("v5 name table", function() return uuid.v5(uuid.NAMESPACE_DNS, {}) end, "got table")
+	throws("v5 no arguments", function() return uuid.v5() end, "uuid.v5: namespace must be a string, got no value")
+
+	-- Every type except a string is an error with the function, the argument and the type in it.
+	-- The last number is 16 characters long as a string: format must not take it for bytes
+	local wrong = {
+		{ "nil", nil }, { "boolean", true }, { "number", 123 }, { "number", 100000000000000 },
+		{ "table", {} }, { "function", print }, { "userdata", newproxy() },
+		{ "thread", coroutine.create(function() end) }, { "number", 0.12345678901234 },
+	}
+	check("16-character number", function() return #tostring(wrong[#wrong][2]) end, 16)
+	for i, w in ipairs(wrong) do
+		local name, value = w[1], w[2]
+		local case = " wrong type #" .. i .. " " .. name
+		throws("v5 namespace" .. case, function() return uuid.v5(value, "x") end,
+			"uuid.v5: namespace must be a string, got " .. name)
+		throws("v5 name" .. case, function() return uuid.v5(uuid.NAMESPACE_DNS, value) end,
+			"uuid.v5: name must be a string, got " .. name)
+		throws("format" .. case, function() return uuid.format(value) end,
+			"uuid.format: bytes must be a string, got " .. name)
+		-- Checks of external values never raise
+		check("is_valid" .. case, function() return uuid.is_valid(value) end, false)
+		check("version" .. case, function() return uuid.version(value) end, nil)
+		check("parse" .. case, function() return uuid.parse(value) end, nil, "not a uuid string")
+	end
 
 	-- v4: format, version, variant, no repeats
 	local seen, bad, dups = {}, 0, 0

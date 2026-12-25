@@ -109,6 +109,7 @@ bool ReadUrandom(uint8_t* buffer, size_t size)
 }
 
 // getrandom through syscall to not depend on the glibc version; /dev/urandom on kernels before 3.17
+// (ENOSYS) and in sandboxes whose seccomp filter doesn't know getrandom (EPERM)
 bool FillRandom(uint8_t* buffer, size_t size)
 {
 #if defined(SYS_getrandom)
@@ -117,7 +118,7 @@ bool FillRandom(uint8_t* buffer, size_t size)
         long n = syscall(SYS_getrandom, buffer, size, 0);
         if (n < 0 && errno == EINTR)
             continue;
-        if (n < 0 && errno == ENOSYS)
+        if (n < 0 && (errno == ENOSYS || errno == EPERM))
             return ReadUrandom(buffer, size);
         if (n <= 0)
             return false;
@@ -202,12 +203,13 @@ void PushUuid(lua_State* L, const uint8_t* uuid)
     lua_pushlstring(L, out, UUID_CHARS);
 }
 
-// String argument; Lua converts a number to a string. The error names the function itself:
-// on a tail call LuaJIT doesn't know the name and prints '?'
+// String argument. Numbers are not converted: Lua keeps 14 digits, so different ids would become
+// the same string. The error names the function itself: on a tail call LuaJIT doesn't know the
+// name and prints '?'
 const char* CheckString(lua_State* L, int index, size_t* length, const char* function, const char* argument)
 {
     int type = lua_type(L, index);
-    if (type != LUA_TSTRING && type != LUA_TNUMBER)
+    if (type != LUA_TSTRING)
         luaL_error(L, "uuid.%s: %s must be a string, got %s", function, argument, lua_typename(L, type));
     return lua_tolstring(L, index, length);
 }

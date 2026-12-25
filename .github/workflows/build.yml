@@ -1,0 +1,85 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Lua 5.1, LuaJIT with and without JIT, ASan and UBSan, random source failures, v5 vectors
+  host:
+    name: Host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Lua 5.1 and OpenSSL
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends g++ lua5.1 liblua5.1-0-dev libssl-dev
+      - name: Run tests
+        env:
+          WORK: ${{ runner.temp }}/uuid-test
+        run: |
+          # More address randomization than ASan of this GCC can handle
+          sudo sysctl -q vm.mmap_rnd_bits=28
+          test/host.sh
+
+  # Engines come from the Defold build server. Linux x86_64 also runs the tests in the engine,
+  # the other platforms are only built
+  defold:
+    name: Defold ${{ matrix.defold }} ${{ matrix.platform }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        defold: ["1.14.2"]
+        platform:
+          - x86_64-linux
+          - arm64-linux
+          - arm64-android
+          - armv7-android
+          - arm64-ios
+          - arm64-macos
+          - x86_64-macos
+          - x86_64-win32
+          - wasm-web
+          - wasm_pthread-web
+        sha256: [360254ced485cd1ed35c56143acefc3954ee3753745e110699643c9fc9cdf7c9]
+        include:
+          # The oldest supported version: the build server keeps only some platforms for it
+          - defold: "1.9.2"
+            platform: x86_64-linux
+            sha256: db9033cee2b63e22c55c0023448058174faf44606ec6338cd0ae26b895694bf0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Download bob
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bob.jar" \
+            "https://github.com/defold/defold/releases/download/${{ matrix.defold }}/bob.jar"
+          echo "${{ matrix.sha256 }}  $RUNNER_TEMP/bob.jar" | sha256sum -c
+      - name: Build
+        run: |
+          variant=debug
+          [ "${{ matrix.platform }}" != x86_64-linux ] || variant=headless
+          java -jar "$RUNNER_TEMP/bob.jar" --platform ${{ matrix.platform }} --architectures ${{ matrix.platform }} \
+            --variant $variant --archive --bundle-output "$RUNNER_TEMP/bundle" resolve build bundle
+      - name: Run tests in the engine
+        if: matrix.platform == 'x86_64-linux'
+        run: |
+          cd "$RUNNER_TEMP/bundle/defold-uuid"
+          timeout 60 ./defolduuid.x86_64 --config=test.exit=1

@@ -29,7 +29,7 @@
 
   - name: v4
     type: function
-    desc: "Random UUID, version 4. The bytes come from the system secure random source, so later ids can't be derived from earlier ones. Raises an error if the source is unavailable."
+    desc: "Random UUID, version 4. The bytes come from the system secure random source, so later ids can't be derived from earlier ones. If the source fails: raises an error on Linux and Windows, terminates the game on Android, iOS and macOS, stops it with a JavaScript exception on HTML5 (pcall doesn't catch it)."
     return:
     - name: id
       type: string
@@ -46,10 +46,10 @@
     parameters:
     - name: namespace
       type: string
-      desc: "Namespace UUID in any case: uuid.NAMESPACE_DNS, uuid.NAMESPACE_URL or your own. Raises an error if it is not a UUID."
+      desc: "Namespace UUID in any case: uuid.NAMESPACE_DNS, uuid.NAMESPACE_URL or your own. Raises an error if it is not a string or not a UUID."
     - name: name
       type: string
-      desc: "Name bytes, hashed as is without UTF-8 normalization. An empty string is allowed."
+      desc: "Name bytes, hashed as is without UTF-8 normalization. An empty string is allowed. Only a string: a number raises an error, pass numeric ids as the original strings."
     return:
     - name: id
       type: string
@@ -62,7 +62,7 @@
 
   - name: is_valid
     type: function
-    desc: "Whether the value is a string in the canonical form: 36 characters, dashes at positions 9, 14, 19 and 24, hex in any case elsewhere. Braces, the urn:uuid: prefix and the form without dashes are rejected. Not a string gives false."
+    desc: "Whether the value is a string in the canonical form: 36 characters, dashes at positions 9, 14, 19 and 24, hex in any case elsewhere. Braces, the urn:uuid: prefix and the form without dashes are rejected. Not a string gives false. The version is not checked: use uuid.version(value) == 4."
     parameters:
     - name: value
       type: any
@@ -101,7 +101,7 @@
 
   - name: format
     type: function
-    desc: "16 bytes back to a lowercase UUID string. Raises an error if the length is not 16."
+    desc: "16 bytes back to a lowercase UUID string. Raises an error if it is not a string or the length is not 16."
     parameters:
     - name: bytes
       type: string

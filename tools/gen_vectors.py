@@ -63,6 +63,9 @@ for key, ns in NAMESPACES:
     # 1 MB name: the joined buffer goes to malloc
     rep, count = b"0123456789abcdef", 65536
     print("\t{ %s, { %s, %d }, \"%s\" }," % (ns_lua, lua_string(rep), count, uuid.uuid5(ns, rep * count)))
+# Zero bytes around the stack buffer (256) and the next SHA-1 block (320): size = 16 + name
+for count in (239, 240, 241, 303, 304, 305):
+    print('\t{ "NAMESPACE_DNS", { "\\0", %d }, "%s" },' % (count, uuid.uuid5(uuid.NAMESPACE_DNS, "\0" * count)))
 # An uppercase namespace gives the same uuid
 print('\t{ "6BA7B810-9DAD-11D1-80B4-00C04FD430C8", "www.example.com", "2ed6657d-e927-568b-95e1-2665a8aea6a2" },')
 print("}")
